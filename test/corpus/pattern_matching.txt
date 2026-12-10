@@ -2207,3 +2207,63 @@ match self:
             (identifier)))
         (block
           (pass_statement))))))
+
+================================================================================
+Stabilized guard statement
+================================================================================
+
+def f(opt: Optional[Int]) -> Int:
+    guard case .some(x) = opt else:
+        return 0
+    guard x > 0 else:
+        return 1
+    comptime guard not use_legacy_backend() else:
+        return 2
+    return x
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (typed_parameter
+        (identifier)
+        (type
+          (subscript
+            (identifier)
+            (identifier)))))
+    (type
+      (identifier))
+    (block
+      (guard_statement
+        (case_condition
+          (case_pattern
+            (class_pattern
+              (inferred_attribute
+                (identifier))
+              (case_pattern
+                (dotted_name
+                  (identifier)))))
+          (identifier))
+        (block
+          (return_statement
+            (integer))))
+      (guard_statement
+        (comparison_operator
+          (identifier)
+          (integer))
+        (block
+          (return_statement
+            (integer))))
+      (comptime_statement
+        (guard_statement
+          (not_operator
+            (call
+              (identifier)
+              (argument_list)))
+          (block
+            (return_statement
+              (integer)))))
+      (return_statement
+        (identifier)))))

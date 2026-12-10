@@ -1430,3 +1430,65 @@ comptime F = __async def() -> None
     (function_type
       (type
         (none)))))
+
+================================================================================
+Bare lambda arguments
+================================================================================
+
+a = lambda x, y: x + y
+b = lambda x, n=1, *args, **kwargs: x
+c = lambda x -> Int: x
+d = lambda x {mut count}: x + count
+e = lambda (x, y): x
+
+--------------------------------------------------------------------------------
+
+(module
+  (assignment
+    (identifier)
+    (lambda
+      (lambda_parameters
+        (identifier)
+        (identifier))
+      (binary_operator
+        (identifier)
+        (identifier))))
+  (assignment
+    (identifier)
+    (lambda
+      (lambda_parameters
+        (identifier)
+        (default_parameter
+          (identifier)
+          (integer))
+        (list_splat_pattern
+          (identifier))
+        (dictionary_splat_pattern
+          (identifier)))
+      (identifier)))
+  (assignment
+    (identifier)
+    (lambda
+      (lambda_parameters
+        (identifier))
+      (type
+        (identifier))
+      (identifier)))
+  (assignment
+    (identifier)
+    (lambda
+      (lambda_parameters
+        (identifier))
+      (capture_list
+        (named_capture
+          (identifier)))
+      (binary_operator
+        (identifier)
+        (identifier))))
+  (assignment
+    (identifier)
+    (lambda
+      (parameters
+        (identifier)
+        (identifier))
+      (identifier))))
