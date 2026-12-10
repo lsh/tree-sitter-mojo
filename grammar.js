@@ -57,8 +57,9 @@ const HARD_KEYWORDS = [
   'async', 'elif', 'if', 'or', 'yield',
   // Mojo-specific keywords. (`alias` and `__comptime_assert` were removed
   // from the language and now read as ordinary identifiers.)
-  'Self', 'case', 'comptime', 'match', 'ref', 'struct', 'trait', 'var',
-  '__async', '__await', '__enum', '__extension', '__generator_type',
+  'Self', 'case', 'comptime', 'enum', 'guard', 'match', 'ref', 'struct',
+  'trait', 'union', 'var',
+  '__as', '__async', '__await', '__enum', '__extension', '__generator_type',
   '__guard', '__match', '__mlir_region', '__union',
 ];
 
@@ -205,6 +206,8 @@ module.exports = grammar({
     // a dot (`x.def`), mirroring the compiler's member-name parser. Soft
     // keywords are not reserved: they stay usable as ordinary identifiers.
     global: _ => HARD_KEYWORDS,
+    // A method may still be named `enum` or `union` (e.g. `Set.union`).
+    def_name: _ => HARD_KEYWORDS.filter((w) => w !== 'enum' && w !== 'union'),
   },
 
   word: ($) => $.identifier,
@@ -353,17 +356,18 @@ module.exports = grammar({
     ),
 
     // An enum or union declaration, e.g.
-    //   __enum Color:
+    //   enum Color:
     //       case red
     //       case rgb(Int, Int, Int)
-    // `__union` declares the same shape and shares this node; the keyword
-    // child tells them apart. The header takes what a struct's does
+    // `union` declares the same shape and shares this node; the keyword
+    // child tells them apart. `__enum`/`__union` are the deprecated
+    // experimental spellings, which the compiler still accepts with a warning. The header takes what a struct's does
     // (parameters, conformances, a `where` clause); the body holds `case`
     // declarations alongside ordinary struct members (methods, comptime
     // aliases, doc strings).
     enum_definition: ($) =>
       seq(
-        choice('__enum', '__union'),
+        choice('enum', 'union', '__enum', '__union'),
         field('name', $.identifier),
         field('type_parameters', optional($.type_parameter)),
         field(
@@ -377,7 +381,7 @@ module.exports = grammar({
 
     _enum_suite: ($) =>
       choice(
-        // A one-line enum: `__enum OneLine: case only`.
+        // A one-line enum: `enum OneLine: case only`.
         alias($._enum_case_statements, $.block),
         seq($._indent, alias($._enum_block, $.block)),
         alias($._newline, $.block),
@@ -480,13 +484,14 @@ module.exports = grammar({
         field('value', $.expression),
       ),
 
-    // An early-exit guard, e.g. `__guard case .Some(x) = opt else: return`.
+    // An early-exit guard, e.g. `guard case .some(x) = opt else: return`
+    // (`__guard` is the deprecated spelling).
     // The `else` suite runs when the condition fails and must leave the
     // enclosing scope; names bound by a `case` condition stay visible after
     // the guard.
     guard_statement: ($) =>
       seq(
-        '__guard',
+        choice('guard', '__guard'),
         field('condition', choice($.expression, $.case_condition)),
         'else',
         ':',
@@ -559,12 +564,21 @@ module.exports = grammar({
         optional($.finally_clause),
       ),
 
+    // A handler, optionally typed and binding the error:
+    //   except:  except as e:  except IOError:  except IOError as e:
+    // A bare name is a type when it resolves to a struct and a binding
+    // otherwise (`except e:`), which only the compiler can tell apart.
+    // `__as` is the deprecated experimental spelling of `as`.
     except_clause: ($) =>
       seq(
         'except',
-        optional(
-          seq($.expression, optional(seq(choice('as', ','), $.expression))),
-        ),
+        optional(choice(
+          seq(choice('as', '__as'), $.expression),
+          seq(
+            $.expression,
+            optional(seq(choice('as', '__as', ','), $.expression)),
+          ),
+        )),
         ':',
         $._suite,
       ),
@@ -594,8 +608,9 @@ module.exports = grammar({
       optional(choice('__async', 'async')),
       'def',
       // A backtick-quoted raw identifier (lexed as a string) may name a
-      // definition, e.g. ``def `import`():``.
-      field('name', choice($.identifier, $.string)),
+      // definition, e.g. ``def `import`():``. A method may still be named
+      // `enum` or `union` (e.g. `Set.union`).
+      field('name', choice(reserved('def_name', $.identifier), $.string)),
       field('type_parameters', optional($.type_parameter)),
       field('parameters', $.parameters),
       optional($._function_effects),
@@ -609,7 +624,7 @@ module.exports = grammar({
           field('return_type', $.type),
         ),
       ),
-      repeat($.where_clause),
+      repeat(choice($.where_clause, $.accesses_clause)),
       ':',
       field('body', $._suite),
     ),
@@ -619,7 +634,7 @@ module.exports = grammar({
     //   capturing           — legacy parametric closure marker
     //   thin                — function-pointer types (types only, but
     //                         tolerated everywhere for error recovery)
-    //   abi("C") / abi("Mojo")
+    //   abi(.c) / abi(CallingConvention.mojo) / abi("C")
     // `raises` may carry an optional thrown type, bound greedily so a
     // following `->`/`:`/`|`/`.` is treated as part of the type when present.
     _function_effects: ($) => repeat1(choice(
@@ -632,7 +647,9 @@ module.exports = grammar({
       $.abi_specifier,
     )),
 
-    abi_specifier: ($) => seq('abi', '(', $.string, ')'),
+    // The operand is any expression folding to a `CallingConvention`; the
+    // older string spellings (`"C"`, `"Mojo"`) are still accepted.
+    abi_specifier: ($) => seq('abi', '(', $.expression, ')'),
 
     // The thrown type after `raises` is a primary-level expression (a dotted
     // name, a parametric type like `Errors[X]`, or a parenthesized union) —
@@ -1188,6 +1205,11 @@ module.exports = grammar({
     _ref_convention: ($) =>
       prec(1, seq('ref', '[', commaSep1($.expression), optional(','), ']')),
 
+    // An `out` result in a non-default address space, e.g.
+    // `out[address_space] self`. It takes the same specifier as `ref`.
+    _out_convention: ($) =>
+      prec(1, seq('out', '[', commaSep1($.expression), optional(','), ']')),
+
     // Argument conventions. `imm` is the implicit default; `read` is a
     // deprecated synonym of `imm` (still diagnosed by the compiler, parsed
     // here for graceful recovery). `borrowed`, `inout` and `owned` were
@@ -1202,6 +1224,7 @@ module.exports = grammar({
         'read',
         'ref',
         $._ref_convention,
+        $._out_convention,
       ),
 
     // A constraint, e.g. `where conforms_to(T, Copyable)`. It may carry a
@@ -1212,6 +1235,25 @@ module.exports = grammar({
         'where',
         $.expression,
         optional(seq('else', field('message', $.expression))),
+      ),
+
+    // The experimental access-set clause, e.g. `__accesses(none Self.origin)`
+    // or `__accesses("__unsafe_nested_origins_read_only")`.
+    accesses_clause: ($) =>
+      seq(
+        '__accesses',
+        '(',
+        choice(
+          $.string,
+          seq(commaSep1($.origin_access), optional(',')),
+        ),
+        ')',
+      ),
+
+    origin_access: ($) =>
+      seq(
+        choice('none', 'imm', 'mut'),
+        field('origin', $.primary_expression),
       ),
 
     self_parameter: ($) =>
@@ -1458,8 +1500,9 @@ module.exports = grammar({
         ),
       ),
 
-    // A lambda expression with typed, parenthesized parameters, e.g.
+    // A lambda expression, e.g.
     //   lambda (x: Int) -> Int: x + 1
+    //   lambda x, y: x + y
     //   lambda: 42
     // optionally with compile-time parameters, effects, a capture list and a
     // result type, mirroring a nested def's signature:
@@ -1470,8 +1513,11 @@ module.exports = grammar({
         seq(
           'lambda',
           field('parameters', optional($.type_parameter)),
-          optional($.parameters),
-          optional($._function_effects),
+          optional(choice(
+            seq($.parameters, optional($._function_effects)),
+            $._function_effects,
+            $.lambda_parameters,
+          )),
           optional($.capture_list),
           optional(seq('->', optional($._ref_convention), field('return_type', $.type))),
           ':',
@@ -1479,14 +1525,31 @@ module.exports = grammar({
         ),
       ),
 
+    // Python-style bare lambda arguments, e.g. `lambda x, y: x + y`. They
+    // cannot carry types or effects; the compiler infers the types from the
+    // contextual function type.
+    lambda_parameters: ($) =>
+      commaSep1(choice(
+        $.identifier,
+        alias($._bare_default_parameter, $.default_parameter),
+        $.list_splat_pattern,
+        $.dictionary_splat_pattern,
+      )),
+
+    _bare_default_parameter: ($) =>
+      seq(field('name', $.identifier), '=', field('value', $.expression)),
+
     lambda_within_for_in_clause: ($) =>
       prec(
         PREC.lambda,
         seq(
           'lambda',
           field('parameters', optional($.type_parameter)),
-          optional($.parameters),
-          optional($._function_effects),
+          optional(choice(
+            seq($.parameters, optional($._function_effects)),
+            $._function_effects,
+            $.lambda_parameters,
+          )),
           optional($.capture_list),
           optional(seq('->', optional($._ref_convention), field('return_type', $.type))),
           ':',

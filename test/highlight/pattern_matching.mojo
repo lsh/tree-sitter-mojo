@@ -92,9 +92,9 @@ while case .Some(item) = it.next():
 #     ^ keyword
     pass
 
-__enum Shade:
+enum Shade:
 # <- keyword
-#      ^ type
+#    ^ type
     case light
     # <- keyword
     #    ^ constructor
@@ -109,9 +109,9 @@ __enum Color:
     """Red."""
     # <- string.doc
 
-__union Tok:
+union Tok:
 # <- keyword
-#       ^ type
+#     ^ type
     case eof()
     # <- keyword
     #    ^ constructor
@@ -119,10 +119,10 @@ __union Tok:
     #         ^ type
 
 def first(maybe: Optional[Int]) -> Int:
-    __guard case .Some(var value) = maybe else:
+    guard case .Some(var value) = maybe else:
     # <- keyword
-    #       ^ keyword
-    #             ^ constructor
-    #                                     ^ keyword
+    #     ^ keyword
+    #           ^ constructor
+    #                                   ^ keyword
         return 0
     return value

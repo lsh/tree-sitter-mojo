@@ -17,7 +17,7 @@
     name: (_) @name) @item
 
 (enum_definition
-    ["__enum" "__union"] @context
+    ["enum" "union" "__enum" "__union"] @context
     name: (identifier) @name) @item
 
 (enum_case

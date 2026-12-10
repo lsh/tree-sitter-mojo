@@ -2883,3 +2883,64 @@ def f[T: AnyType]() where conforms_to(T, Copyable) else "T must be copyable":
         (string_end)))
     (block
       (pass_statement))))
+
+================================================================================
+Typed except handlers
+================================================================================
+
+try:
+    read_input()
+except IOError as error:
+    recover(error)
+except ParseError:
+    pass
+except Legacy __as e:
+    pass
+except as error:
+    report(error)
+
+try:
+    pass
+except:
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (try_statement
+    (block
+      (call
+        (identifier)
+        (argument_list)))
+    (except_clause
+      (as_pattern
+        (identifier)
+        (as_pattern_target
+          (identifier)))
+      (block
+        (call
+          (identifier)
+          (argument_list
+            (identifier)))))
+    (except_clause
+      (identifier)
+      (block
+        (pass_statement)))
+    (except_clause
+      (identifier)
+      (identifier)
+      (block
+        (pass_statement)))
+    (except_clause
+      (identifier)
+      (block
+        (call
+          (identifier)
+          (argument_list
+            (identifier))))))
+  (try_statement
+    (block
+      (pass_statement))
+    (except_clause
+      (block
+        (pass_statement)))))

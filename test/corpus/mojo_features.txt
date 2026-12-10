@@ -2270,3 +2270,145 @@ def f[function: __generator_type[index: Int] def(*args: *Args) thin -> None]():
     (parameters)
     (block
       (pass_statement))))
+
+================================================================================
+abi with a CallingConvention operand
+================================================================================
+
+def PyInit_mod() abi(.c) -> PythonObject:
+    pass
+
+comptime Cb = def(Int) thin abi(CallingConvention.c) -> Int32
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (abi_specifier
+      (inferred_attribute
+        (identifier)))
+    (type
+      (identifier))
+    (block
+      (pass_statement)))
+  (assignment
+    (identifier)
+    (function_type
+      (type
+        (identifier))
+      (abi_specifier
+        (attribute
+          (identifier)
+          (identifier)))
+      (type
+        (identifier)))))
+
+================================================================================
+Access-set clause
+================================================================================
+
+def __init__(out self, value: Self.T) __accesses(none Self.origin):
+    pass
+
+def next(
+    mut self,
+) -> ref[Self.origin] Self.Element __accesses(
+    imm point.x, mut point.y,
+):
+    pass
+
+def g() __accesses("__unsafe_nested_origins_read_only"):
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (self_parameter
+        (argument_convention))
+      (typed_parameter
+        (identifier)
+        (type
+          (attribute
+            (self_type)
+            (identifier)))))
+    (accesses_clause
+      (origin_access
+        (attribute
+          (self_type)
+          (identifier))))
+    (block
+      (pass_statement)))
+  (function_definition
+    (identifier)
+    (parameters
+      (self_parameter
+        (argument_convention)))
+    (attribute
+      (self_type)
+      (identifier))
+    (type
+      (attribute
+        (self_type)
+        (identifier)))
+    (accesses_clause
+      (origin_access
+        (attribute
+          (identifier)
+          (identifier)))
+      (origin_access
+        (attribute
+          (identifier)
+          (identifier))))
+    (block
+      (pass_statement)))
+  (function_definition
+    (identifier)
+    (parameters)
+    (accesses_clause
+      (string
+        (string_start)
+        (string_content)
+        (string_end)))
+    (block
+      (pass_statement))))
+
+================================================================================
+out result in an address space
+================================================================================
+
+struct Array:
+    def __init__[
+        address_space: AddressSpace, //
+    ](out[address_space] self, *, uninitialized: Bool):
+        pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (class_definition
+    (identifier)
+    (block
+      (function_definition
+        (identifier)
+        (type_parameter
+          (constrained_parameter
+            (identifier)
+            (type
+              (identifier)))
+          (infer_separator))
+        (parameters
+          (self_parameter
+            (argument_convention
+              (identifier)))
+          (keyword_separator)
+          (typed_parameter
+            (identifier)
+            (type
+              (identifier))))
+        (block
+          (pass_statement))))))

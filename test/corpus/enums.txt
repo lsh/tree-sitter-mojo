@@ -302,3 +302,81 @@ __union Unit: case only()
       (enum_case
         (identifier)
         (enum_case_payload)))))
+
+================================================================================
+Stabilized enum and union keywords
+================================================================================
+
+enum Level(Writable):
+    case low
+    case high
+
+union Shape(Copyable):
+    case empty()
+    case rect(Int, Int)
+
+struct Set:
+    def union(self, other: Self) -> Self:
+        return self
+
+def f(s: Set):
+    return s.union(s)
+
+--------------------------------------------------------------------------------
+
+(module
+  (enum_definition
+    (identifier)
+    (argument_list
+      (identifier))
+    (block
+      (enum_case
+        (identifier))
+      (enum_case
+        (identifier))))
+  (enum_definition
+    (identifier)
+    (argument_list
+      (identifier))
+    (block
+      (enum_case
+        (identifier)
+        (enum_case_payload))
+      (enum_case
+        (identifier)
+        (enum_case_payload
+          (type
+            (identifier))
+          (type
+            (identifier))))))
+  (class_definition
+    (identifier)
+    (block
+      (function_definition
+        (identifier)
+        (parameters
+          (self_parameter)
+          (typed_parameter
+            (identifier)
+            (type
+              (self_type))))
+        (type
+          (self_type))
+        (block
+          (return_statement
+            (identifier))))))
+  (function_definition
+    (identifier)
+    (parameters
+      (typed_parameter
+        (identifier)
+        (type
+          (identifier))))
+    (block
+      (return_statement
+        (call
+          (attribute
+            (identifier)
+            (identifier))
+          (argument_list
+            (identifier)))))))
